@@ -1,0 +1,202 @@
+
+Con el simulador puedes analizar:
+
+KPIs
+•	Revenue (Ingresos)
+•	Average Order Value (AOV)
+•	Life Time Value (LTV)
+Marketing
+•	ROI campañas
+•	canal más rentable
+Mercado
+•	países con mayor ingreso
+Producto
+•	top productos
+•	categorías más vendidas
+______________________________________________
+
+Para realizar los analisis de datos en el simulador de Ecommerce
+Copiar cada "Select" y ejecutar en SQLite
+
+--------------
+KPIs generales
+--------------
+
+1. Ingresos totales
+SELECT ROUND(SUM(total_amount),2) AS "total_revenue - Ingresos Totales"
+FROM orders;
+___________________________________________________________________
+2. Número total de pedidos
+SELECT COUNT(*) AS "total_orders - Número total de pedidos"
+FROM orders;
+___________________________________________________________________
+3. Número de clientes
+SELECT COUNT(*) AS "total_customers - Número de clientes"
+FROM customers;
+___________________________________________________________________
+4. Ticket promedio (AOV) Average Order Value
+SELECT ROUND(AVG(total_amount),2) AS "avg_order_value - Ticket promedio (AOV)"
+FROM orders;
+___________________________________________________________________
+5. Pedidos promedio por cliente
+SELECT ROUND(
+    COUNT(order_id) * 1.0 /
+    COUNT(DISTINCT customer_id),2
+) AS "orders_per_customer - Pedidos promedio por cliente"
+FROM orders;
+___________________________________________________________________
+
+------------------
+Análisis de ventas
+------------------
+
+6. Ventas por país
+SELECT 
+country as "COUNTRY - PAIS",
+ROUND(SUM(total_amount),2) as revenue
+FROM orders
+GROUP BY country
+ORDER BY revenue DESC;
+________________________________________
+7. Ventas por mes
+SELECT 
+strftime('%Y-%m', order_date) MONTH,
+ROUND(SUM(total_amount),2) REVENUE
+FROM orders
+GROUP BY month
+ORDER BY month;
+________________________________________
+8. Top 10 productos más vendidos
+SELECT 
+p.product_name,
+SUM(oi.quantity) units_sold
+FROM order_items oi
+JOIN products p
+ON oi.product_id = p.product_id
+GROUP BY p.product_name
+ORDER BY units_sold DESC
+LIMIT 10;
+________________________________________
+9. Ingresos por categoría
+SELECT 
+p.category,
+ROUND(SUM(oi.quantity * oi.price),2) revenue
+FROM order_items oi
+JOIN products p
+ON oi.product_id = p.product_id
+GROUP BY p.category
+ORDER BY revenue DESC;
+________________________________________
+10. Margen estimado
+SELECT 
+ROUND(
+SUM((p.price - p.cost) * oi.quantity),2
+) AS gross_profit
+FROM order_items oi
+JOIN products p
+ON oi.product_id = p.product_id;
+________________________________________
+
+---------------
+Marketing & ROI
+---------------
+
+11. Ventas por canal marketing
+SELECT 
+marketing_channel,
+ROUND(SUM(total_amount),2) revenue
+FROM orders
+GROUP BY marketing_channel
+ORDER BY revenue DESC;
+________________________________________
+12. Pedidos por canal
+SELECT 
+marketing_channel,
+COUNT(*) orders
+FROM orders
+GROUP BY marketing_channel
+ORDER BY orders DESC;
+________________________________________
+13. Clientes por canal de adquisición
+SELECT 
+acquisition_channel,
+COUNT(*) customers
+FROM customers
+GROUP BY acquisition_channel
+ORDER BY customers DESC;
+________________________________________
+14. Ingreso promedio por canal
+SELECT 
+marketing_channel,
+ROUND(AVG(total_amount),2) avg_order_value
+FROM orders
+GROUP BY marketing_channel
+ORDER BY avg_order_value DESC;
+________________________________________
+15. ROI de marketing
+SELECT 
+m.channel,
+ROUND(SUM(o.total_amount),2) revenue,
+SUM(m.budget) budget,
+ROUND(
+(SUM(o.total_amount) - SUM(m.budget)) /
+SUM(m.budget) * 100,2
+) roi_percent
+FROM marketing_campaigns m
+LEFT JOIN orders o
+ON m.channel = o.marketing_channel
+GROUP BY m.channel;
+________________________________________
+
+-----------------------------
+Embudo de conversión (Funnel)
+-----------------------------
+
+16. Clientes registrados
+SELECT COUNT(*) AS registered_users
+FROM customers;
+________________________________________
+17. Clientes que compraron
+SELECT COUNT(DISTINCT customer_id) buyers
+FROM orders;
+________________________________________
+18. Tasa de conversión (Cantidad de clientes que compraron / clientes registrados) * 100
+SELECT 
+ROUND(
+COUNT(DISTINCT o.customer_id) * 100.0 /
+COUNT(DISTINCT c.customer_id),2
+) conversion_rate
+FROM customers c
+LEFT JOIN orders o
+ON c.customer_id = o.customer_id;
+________________________________________
+19. Clientes repetidos
+SELECT COUNT(*) repeat_customers
+FROM (
+SELECT customer_id
+FROM orders
+GROUP BY customer_id
+HAVING COUNT(order_id) > 1
+);
+________________________________________
+20. LifeTime Value promedio (LTV)
+SELECT 
+ROUND(
+SUM(total_amount) /
+COUNT(DISTINCT customer_id),2
+) AS avg_customer_lifetime_value
+FROM orders;
+________________________________________
+
+Una consulta que todo e-commerce usa:
+Ranking de países por cliente
+
+SELECT 
+country,
+COUNT(DISTINCT customer_id) customers,
+ROUND(SUM(total_amount),2) revenue,
+ROUND(SUM(total_amount)/COUNT(DISTINCT customer_id),2) revenue_per_customer
+FROM orders
+GROUP BY country
+ORDER BY revenue DESC;
+________________________________________
